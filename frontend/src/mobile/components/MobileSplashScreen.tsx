@@ -7,22 +7,25 @@ import { useStatusBar } from '../hooks/useStatusBar';
 
 interface MobileSplashScreenProps {
   onFinish: () => void;
+  holdVisible?: boolean;
 }
 
 /**
  * Branded Native Android Startup Experience.
  * - Navy-dark background (#111827) with pure white "Kaam" + saffron "Setu" (#FF9933)
  * - ~1.6s smooth startup visibility with reduced-motion support
+ * - Stays visible while encrypted Keystore session hydration finishes to prevent login flicker
  * - Session flag prevents repeated splash on internal resume
  * - Non-blocking /health warmup ping
  */
-export const MobileSplashScreen: React.FC<MobileSplashScreenProps> = ({ onFinish }) => {
+export const MobileSplashScreen: React.FC<MobileSplashScreenProps> = ({ onFinish, holdVisible = false }) => {
   useStatusBar(true);
 
   const alreadyShown = typeof window !== 'undefined' && sessionStorage.getItem('kaamsetu_splash_presented') === '1';
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const [minDelayDone, setMinDelayDone] = useState(alreadyShown);
   const [isVisible, setIsVisible] = useState(!alreadyShown);
 
   useEffect(() => {
@@ -30,7 +33,9 @@ export const MobileSplashScreen: React.FC<MobileSplashScreenProps> = ({ onFinish
       if (Capacitor.isNativePlatform()) {
         SplashScreen.hide().catch(() => {});
       }
-      onFinish();
+      if (!holdVisible) {
+        onFinish();
+      }
       return;
     }
 
@@ -41,12 +46,18 @@ export const MobileSplashScreen: React.FC<MobileSplashScreenProps> = ({ onFinish
     api.get('/health', { timeout: 3500 }).catch(() => {});
 
     const timer = setTimeout(() => {
-      sessionStorage.setItem('kaamsetu_splash_presented', '1');
-      setIsVisible(false);
+      setMinDelayDone(true);
     }, prefersReducedMotion ? 800 : 1650);
 
     return () => clearTimeout(timer);
-  }, [alreadyShown, prefersReducedMotion, onFinish]);
+  }, [alreadyShown, prefersReducedMotion, onFinish, holdVisible]);
+
+  useEffect(() => {
+    if (minDelayDone && !holdVisible && isVisible) {
+      sessionStorage.setItem('kaamsetu_splash_presented', '1');
+      setIsVisible(false);
+    }
+  }, [minDelayDone, holdVisible, isVisible]);
 
   if (alreadyShown) return null;
 

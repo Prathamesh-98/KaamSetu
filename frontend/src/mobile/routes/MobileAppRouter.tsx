@@ -93,14 +93,35 @@ function AuthRedirect() {
   return null;
 }
 
+// Startup root handler: avoids login/home flicker while hydrating and routes active sessions directly
+function MobileRootEntry() {
+  const { isAuthenticated, user, isLoading } = useAuth();
+  if (isLoading) return <LoadingScreen />;
+
+  if (isAuthenticated && user) {
+    const dashboardMap: Record<UserRole, string> = {
+      WORKER: '/worker/dashboard',
+      EMPLOYER: '/employer/dashboard',
+      ADMIN: '/admin/dashboard',
+    };
+    return <Navigate to={dashboardMap[user.role]} replace />;
+  }
+
+  return <MobileHomePage />;
+}
+
 export const MobileAppRouter: React.FC = () => {
   const [splashFinished, setSplashFinished] = useState(false);
+  const { isLoading: authLoading } = useAuth();
 
   return (
     <>
-      {/* 1. Branded Native Startup Splash Screen */}
+      {/* 1. Branded Native Startup Splash Screen (held until auth hydration completes) */}
       {!splashFinished && (
-        <MobileSplashScreen onFinish={() => setSplashFinished(true)} />
+        <MobileSplashScreen
+          holdVisible={authLoading}
+          onFinish={() => setSplashFinished(true)}
+        />
       )}
 
       {/* 2. Main Mobile Routes */}
@@ -108,7 +129,7 @@ export const MobileAppRouter: React.FC = () => {
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
             {/* Public */}
-            <Route path="/" element={<MobileHomePage />} />
+            <Route path="/" element={<MobileRootEntry />} />
             <Route
               path="/login"
               element={
