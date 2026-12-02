@@ -52,19 +52,21 @@ export const MobileMyJobsPage: React.FC = () => {
   return (
     <div className="p-4 space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="flex-1 min-w-0 truncate text-lg font-extrabold text-slate-900 tracking-tight">
-          {t('employer.manageJobs', 'Manage Job Postings')}
-        </h1>
-        <button
-          type="button"
-          onClick={() => navigate('/employer/post-job')}
-          className="flex-shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95"
-        >
-          <Plus className="h-4 w-4 stroke-[2.5]" />
-          <span>{t('employer.postNew', 'New Job')}</span>
-        </button>
-      </div>
+      <header className="mobile-header-safe -mx-4 -mt-4">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <h1 className="flex-1 min-w-0 text-lg font-extrabold text-slate-900 tracking-tight break-words">
+            {t('employer.manageJobs', 'Manage Job Postings')}
+          </h1>
+          <button
+            type="button"
+            onClick={() => navigate('/employer/post-job')}
+            className="flex-shrink-0 mobile-touch-target inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>{t('employer.postNew', 'New Job')}</span>
+          </button>
+        </div>
+      </header>
 
       {/* Summary KPI strip */}
       <div className="grid grid-cols-3 gap-2">
@@ -134,16 +136,16 @@ export const MobileMyJobsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-sm text-slate-900 truncate">{job.title}</h3>
+                    <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">{job.title}</h3>
                     {job.is_urgent && (
                       <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800">
                         URGENT
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                    <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0" />
-                    <span className="truncate">
+                  <p className="text-xs text-slate-500 flex items-start gap-1 mt-0.5">
+                    <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <span className="break-words">
                       {[job.city, job.state].filter(Boolean).join(', ') || 'India'} ·{' '}
                       {job.work_type?.replace('_', ' ')}
                     </span>

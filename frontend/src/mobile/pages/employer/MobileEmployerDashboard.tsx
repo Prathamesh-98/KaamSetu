@@ -94,61 +94,65 @@ export const MobileEmployerDashboard: React.FC = () => {
     'Partner';
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="flex flex-col">
       {/* 1. Header Greeting & Actions */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <Building2 className="h-3.5 w-3.5 text-indigo-900 flex-shrink-0" />
-            <span className="truncate">
-              {employerProfile?.organization_name || t('mobile:greetings.employerPortal', 'Employer Portal')}
-            </span>
-          </div>
-          <h1 className="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5 truncate">
-            {t('mobile:greetings.employerWelcome', {
-              name: firstName,
-              defaultValue: `Welcome, ${firstName}`,
-            })}
-          </h1>
-          <p className="text-[11px] text-slate-500 truncate">
-            {t('mobile:greetings.employerSubtitle', 'Manage jobs, candidates & shifts')}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          <button
-            type="button"
-            onClick={() => triggerSync()}
-            className="mobile-touch-target rounded-full bg-white p-2 text-slate-700 shadow-sm border border-slate-100"
-            aria-label={t('mobile:sync.refresh', 'Refresh')}
-          >
-            <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin text-indigo-700' : 'text-slate-600'}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLangModalOpen(true)}
-            className="mobile-touch-target rounded-full bg-white p-2 text-slate-700 shadow-sm border border-slate-100"
-            aria-label={t('nav.selectLanguage', 'Language')}
-          >
-            <Globe className="h-4 w-4 text-indigo-900" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/notifications')}
-            className="mobile-touch-target relative rounded-full bg-white p-2 text-slate-700 shadow-sm border border-slate-100"
-            aria-label={t('nav.notifications', 'Notifications')}
-          >
-            <Bell className="h-5 w-5 text-indigo-900" />
-            {unreadNotifs > 0 && (
-              <span className="absolute right-1 top-1 flex h-4 min-w-[16px] px-0.5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
-                {unreadNotifs > 9 ? '9+' : unreadNotifs}
+      <header className="mobile-header-safe bg-white">
+        <div className="flex items-start justify-between gap-2 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-1.5 text-xs font-semibold text-slate-500">
+              <Building2 className="h-3.5 w-3.5 text-indigo-900 flex-shrink-0 mt-0.5" />
+              <span className="break-words leading-snug">
+                {employerProfile?.organization_name || t('mobile:greetings.employerPortal', 'Employer Portal')}
               </span>
-            )}
-          </button>
+            </div>
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5 break-words leading-tight">
+              {t('mobile:greetings.employerWelcome', {
+                name: firstName,
+                defaultValue: `Welcome, ${firstName}`,
+              })}
+            </h1>
+            <p className="text-[11px] text-slate-500 break-words leading-snug mt-0.5">
+              {t('mobile:greetings.employerSubtitle', 'Manage jobs, candidates & shifts')}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => triggerSync()}
+              className="mobile-touch-target rounded-full bg-slate-50 p-2 text-slate-700 border border-slate-100 active:scale-95"
+              aria-label={t('mobile:sync.refresh', 'Refresh')}
+            >
+              <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin text-indigo-700' : 'text-slate-600'}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLangModalOpen(true)}
+              className="mobile-touch-target rounded-full bg-slate-50 p-2 text-slate-700 border border-slate-100 active:scale-95"
+              aria-label={t('nav.selectLanguage', 'Language')}
+            >
+              <Globe className="h-4 w-4 text-indigo-900" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/notifications')}
+              className="mobile-touch-target relative rounded-full bg-slate-50 p-2 text-slate-700 border border-slate-100 active:scale-95"
+              aria-label={t('nav.notifications', 'Notifications')}
+            >
+              <Bell className="h-5 w-5 text-indigo-900" />
+              {unreadNotifs > 0 && (
+                <span className="absolute right-1 top-1 flex h-4 min-w-[16px] px-0.5 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white">
+                  {unreadNotifs > 9 ? '9+' : unreadNotifs}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
+
+      <div className="p-4 space-y-4">
 
       {/* 2. Company Profile Completion CTA */}
       {completionPct < 100 && (
@@ -254,12 +258,12 @@ export const MobileEmployerDashboard: React.FC = () => {
         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
           {t('mobile:dashboard.quickActions', 'Quick Actions')}
         </h2>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 min-[340px]:grid-cols-3 gap-2">
           {[
             { label: t('employer.findWorkers', 'Candidates'), icon: Users, color: 'bg-amber-50 text-amber-700', path: '/employer/candidates' },
             { label: t('employer.manageJobs', 'My Jobs'), icon: Briefcase, color: 'bg-indigo-50 text-indigo-800', path: '/employer/jobs' },
             { label: t('mobile:employerFlow.savedWorkersTitle', 'Saved Workers'), icon: Bookmark, color: 'bg-rose-50 text-rose-700', path: '/employer/saved-workers' },
-            { label: t('mobile:shifts.employerTitle', 'Shifts'), icon: Clock, color: 'bg-emerald-50 text-emerald-700', path: '/employer/shifts' },
+            { label: t('mobile:shifts.employerTitle', 'Shifts & Settlement'), icon: Clock, color: 'bg-emerald-50 text-emerald-700', path: '/employer/shifts' },
             { label: t('nav.messages', 'Messages'), icon: MessageSquare, color: 'bg-cyan-50 text-cyan-700', path: '/employer/messages' },
             { label: t('verification.verifyCompany', 'Verification'), icon: ShieldCheck, color: 'bg-purple-50 text-purple-700', path: '/employer/verification' },
           ].map((item) => {
@@ -269,12 +273,14 @@ export const MobileEmployerDashboard: React.FC = () => {
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
-                className="mobile-card p-3 flex flex-col items-center justify-center gap-1.5 text-center active:scale-95"
+                className="mobile-card mobile-touch-target h-full min-h-[88px] px-2 py-3 flex flex-col items-center justify-center gap-1.5 text-center active:scale-95"
               >
-                <div className={`h-9 w-9 rounded-xl flex items-center justify-center ${item.color}`}>
+                <div className={`h-9 w-9 flex-shrink-0 rounded-xl flex items-center justify-center ${item.color}`}>
                   <Icon className="h-4.5 w-4.5" />
                 </div>
-                <span className="text-[11px] font-bold text-slate-800 line-clamp-1">{item.label}</span>
+                <span className="text-[11px] font-bold text-slate-800 whitespace-normal break-words leading-tight w-full">
+                  {item.label}
+                </span>
               </button>
             );
           })}
@@ -306,10 +312,10 @@ export const MobileEmployerDashboard: React.FC = () => {
                 className="mobile-card p-3 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99]"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-900 truncate">
+                  <div className="text-xs font-bold text-slate-900 break-words leading-snug">
                     {app.worker?.full_name || t('common.worker', 'Applicant')}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-[11px] text-slate-500 break-words leading-snug mt-0.5">
                     {t('mobile:dashboard.appliedFor', 'applied for')}{' '}
                     <span className="font-semibold text-slate-700">{app.job?.title || 'Job'}</span>
                   </div>
@@ -358,9 +364,9 @@ export const MobileEmployerDashboard: React.FC = () => {
                 className="mobile-card p-3.5 active:scale-[0.99] cursor-pointer"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-sm text-slate-900 truncate">{job.title}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">{job.title}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5 break-words">
                       {job.city || 'India'} · {job.work_type ? job.work_type.replace('_', ' ') : 'Full Time'}
                     </p>
                   </div>
@@ -419,11 +425,11 @@ export const MobileEmployerDashboard: React.FC = () => {
                 }
                 className="mobile-card p-3 flex items-center justify-between gap-2 cursor-pointer"
               >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900 truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-900 break-words leading-snug">
                     {app.worker?.full_name || 'Hired Worker'}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">{app.job?.title}</div>
+                  <div className="text-[11px] text-slate-500 break-words mt-0.5">{app.job?.title}</div>
                 </div>
                 <MobileStatusBadge status={app.status} />
               </div>
@@ -439,6 +445,7 @@ export const MobileEmployerDashboard: React.FC = () => {
           queryClient.invalidateQueries({ queryKey: MOBILE_QUERY_KEYS.employerJobs });
         }}
       />
+      </div>
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Capacitor } from '@capacitor/core';
 import api from '../../api/client';
-import { useStatusBar } from '../hooks/useStatusBar';
+import { setStatusBarLight, useStatusBar } from '../hooks/useStatusBar';
 
 interface MobileSplashScreenProps {
   onFinish: () => void;
@@ -55,6 +55,7 @@ export const MobileSplashScreen: React.FC<MobileSplashScreenProps> = ({ onFinish
   useEffect(() => {
     if (minDelayDone && !holdVisible && isVisible) {
       sessionStorage.setItem('kaamsetu_splash_presented', '1');
+      void setStatusBarLight();
       setIsVisible(false);
     }
   }, [minDelayDone, holdVisible, isVisible]);

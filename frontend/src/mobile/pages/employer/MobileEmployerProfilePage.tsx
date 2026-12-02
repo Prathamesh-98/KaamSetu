@@ -242,7 +242,7 @@ export const MobileEmployerProfilePage: React.FC = () => {
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-4 mobile-content-area-top-safe">
       {/* Hidden File Input for Logo */}
       <input
         type="file"

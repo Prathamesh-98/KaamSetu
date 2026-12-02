@@ -67,8 +67,8 @@ export const MobileJobCard: React.FC<MobileJobCardProps> = ({
             ) : null}
           </div>
 
-          <h3 className="font-bold text-slate-900 text-sm leading-snug line-clamp-1">{job.title}</h3>
-          <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+          <h3 className="font-bold text-slate-900 text-sm leading-snug break-words">{job.title}</h3>
+          <p className="text-xs text-slate-500 break-words mt-0.5">
             {job.employer?.organization_name || job.employer?.full_name || t('roles.EMPLOYER', 'Employer')}
           </p>
         </div>
@@ -90,9 +90,9 @@ export const MobileJobCard: React.FC<MobileJobCardProps> = ({
 
       {/* Meta Row */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-        <span className="flex items-center gap-1 max-w-[180px] truncate">
-          <MapPin className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
-          <span className="truncate">
+        <span className="flex items-start gap-1">
+          <MapPin className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <span className="break-words">
             {job.city}
             {job.state ? `, ${job.state}` : ''}
           </span>

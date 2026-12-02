@@ -22,7 +22,20 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppRouter />
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          containerStyle={
+            typeof window !== 'undefined' &&
+            (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor?.isNativePlatform?.() &&
+            (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === 'android'
+              ? {
+                  top: 'calc(max(var(--app-safe-top, 0px), env(safe-area-inset-top, 0px)) + 12px)',
+                  right: 'calc(var(--app-safe-right, 0px) + 12px)',
+                  left: 'calc(var(--app-safe-left, 0px) + 12px)',
+                }
+              : undefined
+          }
+        />
       </AuthProvider>
     </QueryClientProvider>
   </React.StrictMode>,

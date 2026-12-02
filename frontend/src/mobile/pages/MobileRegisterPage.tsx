@@ -100,7 +100,7 @@ export const MobileRegisterPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="mobile-content-area px-5 py-4 max-w-md mx-auto w-full">
+      <div className="mobile-subpage-scroll px-5 py-4 max-w-md mx-auto w-full">
         <div className="mb-4 text-center">
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             {t('auth.createAccount', 'Create Account')}

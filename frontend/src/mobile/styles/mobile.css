@@ -22,6 +22,8 @@
   --sar: env(safe-area-inset-right, 0px);
   --app-safe-top: env(safe-area-inset-top, 0px);
   --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
   --keyboard-height: 0px;
 
   /* Heights */
@@ -52,12 +54,25 @@
 /* Top Safe Area Header (only header handles top status bar padding cleanly) */
 .mobile-header-safe {
   flex-shrink: 0;
-  padding-top: max(var(--app-safe-top), var(--sat), 10px);
+  padding-top: calc(max(var(--app-safe-top), var(--sat), 0px) + 4px) !important;
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+  padding-right: max(var(--app-safe-right), var(--sar), 0px);
   background: #FFFFFF;
   border-bottom: 1px solid var(--mobile-border);
   position: sticky;
   top: 0;
   z-index: 40;
+}
+
+.mobile-has-top-banner .mobile-header-safe {
+  padding-top: 6px !important;
+}
+
+.mobile-offline-banner {
+  flex-shrink: 0;
+  padding-top: calc(max(var(--app-safe-top), var(--sat), 0px) + 6px) !important;
+  padding-left: calc(max(var(--app-safe-left), var(--sal), 0px) + 12px) !important;
+  padding-right: calc(max(var(--app-safe-right), var(--sar), 0px) + 12px) !important;
 }
 
 /* Bottom Safe Area Nav — Permanently pinned to bottom */
@@ -72,17 +87,20 @@
   right: 0;
   z-index: 50;
   box-shadow: 0 -3px 12px rgba(15, 23, 42, 0.08);
-  padding-bottom: max(var(--app-safe-bottom), var(--sab), 10px);
+  padding-bottom: calc(max(var(--app-safe-bottom), var(--sab), 0px) + 4px);
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+  padding-right: max(var(--app-safe-right), var(--sar), 0px);
   transform: translateZ(0);
   will-change: transform;
   transition: transform 0.2s ease-in-out, opacity 0.2s ease-in-out;
 }
 
-/* Hide bottom navigation during fullscreen editors, modals, or explicit hidden flag */
+/* Hide bottom navigation during fullscreen editors, modals, keyboard open, or explicit hidden flag */
 body:has(.mobile-fullscreen-editor) .mobile-nav-safe,
 body:has(.mobile-modal-overlay) .mobile-nav-safe,
 .mobile-app-root:has(.mobile-fullscreen-editor) .mobile-nav-safe,
 .mobile-app-root:has(.mobile-modal-overlay) .mobile-nav-safe,
+.mobile-keyboard-open .mobile-nav-safe,
 .mobile-nav-hidden {
   display: none !important;
   pointer-events: none !important;
@@ -100,12 +118,22 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding-bottom: calc(var(--mobile-bottom-nav-height) + max(var(--app-safe-bottom), var(--sab), 12px) + 28px);
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+  padding-right: max(var(--app-safe-right), var(--sar), 0px);
+  padding-bottom: calc(var(--mobile-bottom-nav-height) + max(var(--app-safe-bottom), var(--sab), 0px) + 28px);
 }
 
-/* When a page has no top .mobile-header-safe sibling, preserve top status-bar clearance */
+.mobile-keyboard-open .mobile-content-area {
+  padding-bottom: 16px;
+}
+
+/* Fallback top safe clearance only when a content screen does not contain a header-safe child */
 .mobile-content-area-top-safe {
-  padding-top: max(var(--app-safe-top), var(--sat), 8px);
+  padding-top: calc(max(var(--app-safe-top), var(--sat), 0px) + 12px) !important;
+}
+
+.mobile-has-top-banner .mobile-content-area-top-safe {
+  padding-top: 12px !important;
 }
 
 /* Scrollable body inside full-screen editors/subpages (no bottom nav present) */
@@ -117,7 +145,9 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding-bottom: calc(max(var(--app-safe-bottom), var(--sab), 16px) + 16px);
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+  padding-right: max(var(--app-safe-right), var(--sar), 0px);
+  padding-bottom: calc(max(var(--app-safe-bottom), var(--sab), 0px) + 24px);
 }
 
 /* Fullscreen Mobile Form/Editor (Covers fixed bottom navigation completely) */
@@ -134,7 +164,7 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
   overflow: hidden;
 }
 
-/* Modal Overlay (always above bottom navigation) */
+/* Modal Overlay (always above bottom navigation and respects top cutout & keyboard) */
 .mobile-modal-overlay {
   position: fixed;
   inset: 0;
@@ -145,13 +175,16 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
   background-color: rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  padding-top: calc(max(var(--app-safe-top), var(--sat), 0px) + 8px);
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+  padding-right: max(var(--app-safe-right), var(--sar), 0px);
   padding-bottom: var(--keyboard-height);
 }
 
 @media (min-width: 640px) {
   .mobile-modal-overlay {
     align-items: center;
-    padding: 1rem;
+    padding: calc(max(var(--app-safe-top), var(--sat), 0px) + 16px) 1rem calc(max(var(--app-safe-bottom), var(--sab), 0px) + var(--keyboard-height) + 16px) 1rem;
   }
 }
 
@@ -159,7 +192,7 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
 .mobile-modal-sheet {
   width: 100%;
   max-width: 28rem;
-  max-height: calc(92dvh - var(--keyboard-height));
+  max-height: calc(100dvh - max(var(--app-safe-top), var(--sat), 0px) - var(--keyboard-height) - 12px);
   display: flex;
   flex-direction: column;
   background-color: #FFFFFF;
@@ -181,10 +214,16 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
   background-color: #FFFFFF;
   border-top: 1px solid var(--mobile-border);
   padding: 0.75rem 1rem;
-  padding-bottom: max(var(--app-safe-bottom), var(--sab), 12px);
+  padding-bottom: calc(max(var(--app-safe-bottom), var(--sab), 0px) + 12px);
+  padding-left: calc(max(var(--app-safe-left), var(--sal), 0px) + 1rem);
+  padding-right: calc(max(var(--app-safe-right), var(--sar), 0px) + 1rem);
   margin-bottom: var(--keyboard-height);
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
   z-index: 20;
+}
+
+.mobile-keyboard-open .mobile-sticky-footer {
+  padding-bottom: 0.75rem;
 }
 
 /* Minimum 48dp Touch Target */
@@ -228,4 +267,28 @@ body:has(.mobile-modal-overlay) .mobile-nav-safe,
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Android-only Safe Area Shell for shared Admin routes */
+.android-app-shell {
+  min-height: 100dvh;
+  background: var(--mobile-bg);
+}
+
+.android-app-shell header.sticky {
+  padding-top: calc(max(var(--app-safe-top), var(--sat), 0px) + 0.875rem);
+  padding-left: calc(max(var(--app-safe-left), var(--sal), 0px) + 1rem);
+  padding-right: calc(max(var(--app-safe-right), var(--sar), 0px) + 1rem);
+}
+
+.android-app-shell aside {
+  padding-top: max(var(--app-safe-top), var(--sat), 0px);
+  padding-bottom: max(var(--app-safe-bottom), var(--sab), 0px);
+  padding-left: max(var(--app-safe-left), var(--sal), 0px);
+}
+
+.android-app-shell main {
+  padding-bottom: calc(max(var(--app-safe-bottom), var(--sab), 0px) + 1.5rem);
+  padding-left: calc(max(var(--app-safe-left), var(--sal), 0px) + 1rem);
+  padding-right: calc(max(var(--app-safe-right), var(--sar), 0px) + 1rem);
 }

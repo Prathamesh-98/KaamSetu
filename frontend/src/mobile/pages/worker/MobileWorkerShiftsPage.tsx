@@ -15,6 +15,7 @@ import { MobileStatusBadge } from '../../components/ui/MobileStatusBadge';
 import { MobileRateModal } from '../../components/ui/MobileRateModal';
 import { MOBILE_QUERY_KEYS, invalidateShiftSync } from '../../sync/queryKeys';
 import { useAdaptivePollInterval } from '../../sync/useMobileSync';
+import { useShiftDisplayEnrichment, localizeShiftPaymentError } from '../../utils/shiftEnrichment';
 import type { ShiftBooking, WorkHistoryItem } from '../../../types';
 
 export const MobileWorkerShiftsPage: React.FC = () => {
@@ -115,7 +116,7 @@ export const MobileWorkerShiftsPage: React.FC = () => {
       setDisputeReason('');
       refreshShifts();
     },
-    onError: (err) => toast.error(extractErrorMessage(err) || 'Failed to submit discrepancy'),
+    onError: (err) => toast.error(localizeShiftPaymentError(err, t, 'Failed to submit discrepancy')),
   });
 
   const upcomingShifts = (Array.isArray(bookings) ? bookings : []).filter(
@@ -124,6 +125,7 @@ export const MobileWorkerShiftsPage: React.FC = () => {
   const historyList: WorkHistoryItem[] = workHistoryData?.items || [];
   const totalHistory = workHistoryData?.total || 0;
   const totalPages = Math.max(1, Math.ceil(totalHistory / 10));
+  const shiftEnrichment = useShiftDisplayEnrichment(bookings, historyList, 'WORKER');
 
   const formatDateTime = (iso?: string) => {
     if (!iso) return '—';
@@ -136,25 +138,29 @@ export const MobileWorkerShiftsPage: React.FC = () => {
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-extrabold text-slate-900">
-            {t('mobile:shifts.workerTitle', 'My Shifts & Earnings')}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {t('mobile:shifts.offlineDisclaimer', 'Offline settlement record (Cash / UPI / Bank Transfer).')}
-          </p>
+      <header className="mobile-header-safe">
+        <div className="flex items-start justify-between gap-2 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-extrabold text-slate-900 break-words leading-tight">
+              {t('mobile:shifts.workerTitle', 'My Shifts & Earnings')}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5 break-words">
+              {t('mobile:shifts.offlineDisclaimer', 'Offline settlement record (Cash / UPI / Bank Transfer).')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/worker/availability')}
+            className="mobile-touch-target flex-shrink-0 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 active:scale-95 text-center leading-tight"
+          >
+            {t('mobile:dashboard.manageAvailability', 'Manage Slots')}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/worker/availability')}
-          className="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 active:scale-95 whitespace-nowrap"
-        >
-          {t('mobile:dashboard.manageAvailability', 'Manage Slots')}
-        </button>
-      </div>
+      </header>
+
+      <div className="p-4 space-y-4">
 
       {/* Tabs */}
       <div className="flex rounded-2xl bg-slate-100 p-1">
@@ -194,20 +200,33 @@ export const MobileWorkerShiftsPage: React.FC = () => {
           <div className="space-y-3">
             {upcomingShifts.map((shift) => {
               const rateDisplay = shift.proposed_rate;
+              const enriched = shiftEnrichment[shift.id];
+              const jobTitle =
+                enriched?.jobTitle ||
+                shift.job?.title ||
+                t('shifts.shiftBooking', 'Shift Booking');
+              const employerName =
+                enriched?.employerName ||
+                shift.employer?.organization_name ||
+                shift.employer?.full_name ||
+                t('common.employer', 'Employer');
+              const locationCity = enriched?.city || shift.job?.city;
+              const locationState = enriched?.state || shift.job?.state;
+
               return (
                 <div key={shift.id} className="mobile-card p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900 text-sm truncate">
-                        {shift.job?.title || t('shifts.shiftBooking', 'Shift Booking')}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-slate-900 text-sm break-words leading-snug">
+                        {jobTitle}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5 truncate">
-                        {shift.employer?.organization_name || t('common.employer', 'Employer')}
+                      <p className="text-xs font-medium text-slate-600 mt-0.5 break-words">
+                        {employerName}
                       </p>
-                      {(shift.job?.city || shift.job?.state) && (
-                        <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-1">
-                          <MapPin className="h-3 w-3" />
-                          {[shift.job?.city, shift.job?.state].filter(Boolean).join(', ')}
+                      {(locationCity || locationState) && (
+                        <p className="text-[11px] text-slate-500 flex items-start gap-1 mt-1 break-words">
+                          <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+                          <span>{[locationCity, locationState].filter(Boolean).join(', ')}</span>
                         </p>
                       )}
                     </div>
@@ -339,11 +358,11 @@ export const MobileWorkerShiftsPage: React.FC = () => {
               return (
                 <div key={b.id} className="mobile-card p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900 text-sm truncate">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-slate-900 text-sm break-words leading-snug">
                         {jobTitleDisplay}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5 break-words">
                         {employerNameDisplay}
                       </p>
                     </div>
@@ -541,6 +560,7 @@ export const MobileWorkerShiftsPage: React.FC = () => {
           onSuccess={() => refreshShifts()}
         />
       )}
+      </div>
     </div>
   );
 };

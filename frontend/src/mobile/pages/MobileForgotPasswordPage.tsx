@@ -17,7 +17,7 @@ export const MobileForgotPasswordPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   useBackButton();
-  useStatusBar(false);
+  useStatusBar(true);
 
   const [mode, setMode] = useState<RecoveryMode>('email');
   const [step, setStep] = useState<RecoveryStep>('destination');
@@ -182,7 +182,7 @@ export const MobileForgotPasswordPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5 max-w-md mx-auto w-full space-y-4">
+      <div className="mobile-subpage-scroll p-5 max-w-md mx-auto w-full space-y-4">
         {errorMessage && (
           <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-700 border border-red-200">
             <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />

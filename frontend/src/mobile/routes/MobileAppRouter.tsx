@@ -1,7 +1,9 @@
-import React, { Suspense, lazy, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import type { UserRole } from '../../types';
+import { useWindowInsets } from '../hooks/useWindowInsets';
+import { setStatusBarDark, setStatusBarLight } from '../hooks/useStatusBar';
 
 // Mobile Layouts
 import WorkerMobileLayout from '../layouts/WorkerMobileLayout';
@@ -110,9 +112,33 @@ function MobileRootEntry() {
   return <MobileHomePage />;
 }
 
+const DARK_STATUS_BAR_PREFIXES = [
+  '/forgot-password',
+  '/worker/verification',
+  '/employer/verification',
+];
+
+function RouteStatusBarSync({ splashFinished }: { splashFinished: boolean }) {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!splashFinished) {
+      void setStatusBarDark();
+      return;
+    }
+    const isDark = DARK_STATUS_BAR_PREFIXES.some((p) => pathname.startsWith(p));
+    if (isDark) {
+      void setStatusBarDark();
+    } else {
+      void setStatusBarLight();
+    }
+  }, [pathname, splashFinished]);
+  return null;
+}
+
 export const MobileAppRouter: React.FC = () => {
   const [splashFinished, setSplashFinished] = useState(false);
   const { isLoading: authLoading } = useAuth();
+  useWindowInsets();
 
   return (
     <>
@@ -126,6 +152,7 @@ export const MobileAppRouter: React.FC = () => {
 
       {/* 2. Main Mobile Routes */}
       <BrowserRouter>
+        <RouteStatusBarSync splashFinished={splashFinished} />
         <Suspense fallback={<LoadingScreen />}>
           <Routes>
             {/* Public */}
@@ -198,7 +225,9 @@ export const MobileAppRouter: React.FC = () => {
             <Route
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']}>
-                  <AdminLayout />
+                  <div className="android-app-shell">
+                    <AdminLayout />
+                  </div>
                 </ProtectedRoute>
               }
             >

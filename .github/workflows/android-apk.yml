@@ -1,7 +1,7 @@
 name: KaamSetu Android APK
 on:
   push:
-    branches: [android-native-ui, android-hardened, android-profile-fixes, android-comprehensive-overhaul, android-feature-parity-v2, android-persistent-session]
+    branches: [android-native-ui, android-hardened, android-profile-fixes, android-comprehensive-overhaul, android-feature-parity-v2, android-persistent-session, android-ui-safe-area-fix]
   workflow_dispatch:
 permissions:
   contents: read

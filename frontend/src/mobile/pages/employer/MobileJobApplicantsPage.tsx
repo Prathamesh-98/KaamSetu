@@ -105,24 +105,26 @@ export const MobileJobApplicantsPage: React.FC = () => {
   return (
     <div className="p-4 space-y-4">
       {/* Header */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="mobile-touch-target rounded-full p-2 bg-white border border-slate-200 text-slate-700"
-          aria-label={t('mobile:common.back', 'Back')}
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-base font-extrabold text-slate-900 truncate">
-            {job?.title || t('mobile:employerFlow.applicantsTitle', 'Job Applicants')}
-          </h1>
-          <p className="text-[11px] text-slate-500">
-            {t('mobile:employerFlow.applicantsSubtitle', 'Shortlist, accept, message, or book workers')}
-          </p>
+      <header className="mobile-header-safe -mx-4 -mt-4">
+        <div className="flex items-center gap-2 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="mobile-touch-target rounded-full p-2 bg-white border border-slate-200 text-slate-700 flex-shrink-0"
+            aria-label={t('mobile:common.back', 'Back')}
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base font-extrabold text-slate-900 break-words leading-snug">
+              {job?.title || t('mobile:employerFlow.applicantsTitle', 'Job Applicants')}
+            </h1>
+            <p className="text-[11px] text-slate-500">
+              {t('mobile:employerFlow.applicantsSubtitle', 'Shortlist, accept, message, or book workers')}
+            </p>
+          </div>
         </div>
-      </div>
+      </header>
 
       {/* Filter Pills */}
       <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
@@ -166,22 +168,24 @@ export const MobileJobApplicantsPage: React.FC = () => {
                         <User className="h-5 w-5 text-indigo-700" />
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <h3 className="font-bold text-sm text-slate-900 truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">
                           {w?.full_name || 'Applicant'}
                         </h3>
                         {w?.is_identity_verified && <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 flex-shrink-0" />}
                       </div>
-                      <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
-                        <MapPin className="h-3 w-3 text-amber-600" />
-                        {[w?.city, w?.state].filter(Boolean).join(', ') || 'India'}
-                        {w?.average_rating != null && (
-                          <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-amber-700">
-                            · <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                            {Number(w.average_rating).toFixed(1)}
-                          </span>
-                        )}
+                      <p className="text-[11px] text-slate-500 flex items-start gap-1 mt-0.5 break-words">
+                        <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <span>
+                          {[w?.city, w?.state].filter(Boolean).join(', ') || 'India'}
+                          {w?.average_rating != null && (
+                            <span className="ml-1 inline-flex items-center gap-0.5 font-semibold text-amber-700">
+                              · <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              {Number(w.average_rating).toFixed(1)}
+                            </span>
+                          )}
+                        </span>
                       </p>
                     </div>
                   </div>

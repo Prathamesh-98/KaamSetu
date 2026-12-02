@@ -6,8 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import { chatApi, notificationsApi } from '../../api/services';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBackButton } from '../hooks/useBackButton';
-import { useWindowInsets } from '../hooks/useWindowInsets';
-import { useStatusBar } from '../hooks/useStatusBar';
 import { MobileSyncProvider } from '../sync/MobileSyncContext';
 import { useAdaptivePollInterval } from '../sync/useMobileSync';
 import { MOBILE_QUERY_KEYS } from '../sync/queryKeys';
@@ -24,8 +22,6 @@ export const EmployerMobileLayout: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
   useBackButton();
-  useWindowInsets();
-  useStatusBar(false);
 
   const [isOverlayActive, setIsOverlayActive] = useState(false);
 
@@ -125,7 +121,7 @@ export const EmployerMobileLayout: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 text-[11px] leading-none tracking-tight truncate max-w-[68px]">
+                    <span className="mt-1 text-[10px] leading-tight tracking-tight text-center line-clamp-1 px-0.5 max-w-full">
                       {item.label}
                     </span>
                     {isActive && (

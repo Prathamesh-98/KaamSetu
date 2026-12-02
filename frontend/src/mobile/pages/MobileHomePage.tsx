@@ -51,7 +51,7 @@ export const MobileHomePage: React.FC = () => {
       <MobileHeader />
 
       {/* Main scrollable body */}
-      <main className="mobile-content-area px-4 py-3 space-y-4">
+      <main className="mobile-subpage-scroll px-4 py-3 space-y-4">
         {/* 2. Compact Search Bar */}
         <form onSubmit={handleSearchSubmit} className="relative">
           <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />

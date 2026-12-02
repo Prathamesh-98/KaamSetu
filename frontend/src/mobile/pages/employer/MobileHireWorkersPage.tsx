@@ -151,26 +151,30 @@ export const MobileHireWorkersPage: React.FC = () => {
   const totalPages = candidatesData?.pages || 1;
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-extrabold text-slate-900">
-            {t('mobile:employerFlow.candidatesTitle', 'Candidate Matching')}
-          </h1>
-          <p className="text-xs text-slate-500">
-            {t('mobile:employerFlow.candidatesSubtitle', 'Ranked workers matched to your job requirements')}
-          </p>
+      <header className="mobile-header-safe">
+        <div className="flex items-start justify-between gap-2 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-extrabold text-slate-900 break-words leading-tight">
+              {t('mobile:employerFlow.candidatesTitle', 'Candidate Matching')}
+            </h1>
+            <p className="text-xs text-slate-500 break-words mt-0.5">
+              {t('mobile:employerFlow.candidatesSubtitle', 'Ranked workers matched to your job requirements')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/employer/saved-workers')}
+            className="mobile-touch-target flex-shrink-0 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 flex items-center gap-1.5"
+          >
+            <Heart className="h-3.5 w-3.5 fill-rose-600 text-rose-600" />
+            <span>{t('employer.saved', 'Saved')}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate('/employer/saved-workers')}
-          className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 flex items-center gap-1"
-        >
-          <Heart className="h-3.5 w-3.5 fill-rose-600 text-rose-600" />
-          <span>{t('employer.saved', 'Saved')}</span>
-        </button>
-      </div>
+      </header>
+
+      <div className="p-4 space-y-4">
 
       {/* Active Job Selector */}
       {isJobsLoading ? (
@@ -240,10 +244,11 @@ export const MobileHireWorkersPage: React.FC = () => {
 
               return (
                 <div key={w.id} className="mobile-card p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
+                  {/* Top Row: Avatar, Full Name + Verification + Location, and Save Action */}
+                  <div className="flex items-start justify-between gap-2">
                     <div
                       onClick={() => navigate(`/employer/workers/${w.id}`)}
-                      className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                      className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer"
                     >
                       <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0">
                         {w.profile_image_url ? (
@@ -252,35 +257,40 @@ export const MobileHireWorkersPage: React.FC = () => {
                           <User className="h-6 w-6 text-indigo-700" />
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-bold text-sm text-slate-900 truncate">{w.full_name}</h3>
-                          {w.is_identity_verified && <ShieldCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">{w.full_name}</h3>
+                          {w.is_identity_verified && (
+                            <ShieldCheck
+                              className="h-4 w-4 text-emerald-600 flex-shrink-0"
+                              aria-label={t('verification.verified', 'Verified')}
+                            />
+                          )}
                         </div>
-                        <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
-                          <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0" />
-                          <span>{[w.city, w.state].filter(Boolean).join(', ') || 'India'}</span>
+                        <p className="text-xs text-slate-500 flex items-start gap-1 mt-1">
+                          <MapPin className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
+                          <span className="break-words leading-snug">
+                            {[w.city, w.state].filter(Boolean).join(', ') || 'India'}
+                          </span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold border ${scoreStyle}`}>
-                        {t('mobile:employerFlow.matchScore', { score, defaultValue: `${score}% Match` })}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleSaveMutation.mutate(w.id)}
-                        className="mobile-touch-target rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
-                        aria-label="Save worker"
-                      >
-                        <Heart className={`h-4.5 w-4.5 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`} />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSaveMutation.mutate(w.id)}
+                      className="mobile-touch-target -mr-2 -mt-1 rounded-full p-2 text-slate-400 hover:bg-slate-100 flex-shrink-0"
+                      aria-label={t('employer.saved', 'Save worker')}
+                    >
+                      <Heart className={`h-5 w-5 ${isSaved ? 'fill-rose-500 text-rose-500' : ''}`} />
+                    </button>
                   </div>
 
-                  {/* Key Metrics */}
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                  {/* Match Score, Availability & Key Metrics */}
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold border whitespace-nowrap ${scoreStyle}`}>
+                      {t('mobile:employerFlow.matchScore', { score, defaultValue: `${score}% Match` })}
+                    </span>
                     <span className="inline-flex items-center gap-1 font-semibold">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {(w.average_rating || 0).toFixed(1)} ({w.total_ratings || 0})
@@ -291,7 +301,7 @@ export const MobileHireWorkersPage: React.FC = () => {
                         · ₹{w.expected_salary}/{w.salary_type || 'DAY'}
                       </span>
                     )}
-                    <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                    <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 whitespace-nowrap">
                       {w.availability_status}
                     </span>
                   </div>
@@ -492,14 +502,14 @@ export const MobileHireWorkersPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBookingMatch(null)}
-                  className="flex-1 rounded-xl border border-slate-200 py-3 font-bold text-slate-700"
+                  className="flex-1 mobile-touch-target rounded-xl border border-slate-200 py-3 font-bold text-slate-700"
                 >
                   {t('mobile:common.cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isBooking}
-                  className="flex-1 rounded-xl bg-indigo-900 py-3 font-bold text-white disabled:opacity-50"
+                  className="flex-1 mobile-touch-target rounded-xl bg-indigo-900 py-3 font-bold text-white disabled:opacity-50"
                 >
                   {isBooking ? t('mobile:common.saving', 'Sending...') : t('mobile:employerFlow.bookShift', 'Request Shift')}
                 </button>
@@ -508,6 +518,7 @@ export const MobileHireWorkersPage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

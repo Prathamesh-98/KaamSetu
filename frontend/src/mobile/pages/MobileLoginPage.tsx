@@ -76,7 +76,8 @@ export const MobileLoginPage: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 px-5 py-6 flex flex-col justify-center max-w-md mx-auto w-full">
+      <div className="mobile-subpage-scroll">
+        <div className="min-h-full px-5 py-6 flex flex-col justify-center max-w-md mx-auto w-full">
         <div className="mb-6 text-center">
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
             {t('auth.welcomeBack', 'Welcome Back')}
@@ -195,6 +196,7 @@ export const MobileLoginPage: React.FC = () => {
           <Link to="/register" className="font-bold text-indigo-900 hover:underline">
             {t('auth.registerNow', 'Register Now')}
           </Link>
+        </div>
         </div>
       </div>
 

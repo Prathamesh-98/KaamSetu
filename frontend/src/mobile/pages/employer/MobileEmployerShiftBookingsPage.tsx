@@ -15,6 +15,12 @@ import { MobileStatusBadge } from '../../components/ui/MobileStatusBadge';
 import { MobileRateModal } from '../../components/ui/MobileRateModal';
 import { MOBILE_QUERY_KEYS, invalidateShiftSync } from '../../sync/queryKeys';
 import { useAdaptivePollInterval } from '../../sync/useMobileSync';
+import {
+  useShiftDisplayEnrichment,
+  calculateElapsedHoursValue,
+  localizeShiftPaymentError,
+  looksLikeUuid,
+} from '../../utils/shiftEnrichment';
 import type {
   ShiftBooking, WorkHistoryItem, PaymentRecord, PaymentMethod
 } from '../../../types';
@@ -53,6 +59,11 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
   const [installmentAmount, setInstallmentAmount] = useState('');
   const [correctedAmountPaid, setCorrectedAmountPaid] = useState('');
   const [correctionNote, setCorrectionNote] = useState('');
+
+  // Localized modal form validation errors
+  const [completeError, setCompleteError] = useState('');
+  const [installmentError, setInstallmentError] = useState('');
+  const [disputeError, setDisputeError] = useState('');
 
   useEffect(() => {
     const q = searchParams.get('tab');
@@ -93,25 +104,38 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
   });
 
   const completeMutation = useMutation({
-    mutationFn: (bookingId: string) =>
-      shiftsApi.completeShift(bookingId, {
-        actual_start_time: new Date(actualStart).toISOString(),
-        actual_end_time: new Date(actualEnd).toISOString(),
-        hours_worked: Number(hoursWorked) || 8,
+    mutationFn: (payload: {
+      bookingId: string;
+      actualStartIso: string;
+      actualEndIso: string;
+      hoursWorkedNum: number;
+      agreedAmountNum?: number;
+      amountPaidNum: number;
+      paymentDateIso: string;
+    }) =>
+      shiftsApi.completeShift(payload.bookingId, {
+        actual_start_time: payload.actualStartIso,
+        actual_end_time: payload.actualEndIso,
+        hours_worked: payload.hoursWorkedNum,
         completion_notes: completionNotes.trim() || undefined,
-        agreed_amount: agreedAmount ? Number(agreedAmount) : undefined,
-        amount_paid: Number(amountPaid) || 0,
+        agreed_amount: payload.agreedAmountNum,
+        amount_paid: payload.amountPaidNum,
         payment_method: paymentMethod,
-        payment_date: new Date(paymentDate).toISOString(),
+        payment_date: payload.paymentDateIso,
         payment_reference: paymentReference.trim() || undefined,
         payment_notes: paymentNotes.trim() || undefined,
       }),
     onSuccess: () => {
       toast.success(t('payments.shiftCompletedSuccess', 'Shift completed & payment recorded!'));
+      setCompleteError('');
       setCompleteTarget(null);
       void refreshAll();
     },
-    onError: (err) => toast.error(extractErrorMessage(err) || 'Failed to record completion'),
+    onError: (err) => {
+      const msg = localizeShiftPaymentError(err, t, 'Failed to record completion');
+      setCompleteError(msg);
+      toast.error(msg);
+    },
   });
 
   const installmentMutation = useMutation({
@@ -125,10 +149,15 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
       }),
     onSuccess: () => {
       toast.success(t('payments.installmentAdded', 'Installment recorded!'));
+      setInstallmentError('');
       setInstallmentTarget(null);
       void refreshAll();
     },
-    onError: (err) => toast.error(extractErrorMessage(err) || 'Failed to record installment'),
+    onError: (err) => {
+      const msg = localizeShiftPaymentError(err, t, 'Failed to record installment');
+      setInstallmentError(msg);
+      toast.error(msg);
+    },
   });
 
   const resolveDisputeMutation = useMutation({
@@ -142,38 +171,136 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
       }),
     onSuccess: () => {
       toast.success(t('payments.disputeResolved', 'Dispute adjusted & updated!'));
+      setDisputeError('');
       setDisputeTarget(null);
       void refreshAll();
     },
-    onError: (err) => toast.error(extractErrorMessage(err) || 'Failed to resolve dispute'),
+    onError: (err) => {
+      const msg = localizeShiftPaymentError(err, t, 'Failed to resolve dispute');
+      setDisputeError(msg);
+      toast.error(msg);
+    },
   });
 
-  const toLocalInput = (iso?: string) => {
-    const d = iso ? new Date(iso) : new Date();
+  const toLocalInput = (isoOrDate?: string | Date) => {
+    const d = isoOrDate ? new Date(isoOrDate) : new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
+  const handleActualStartChange = (val: string) => {
+    setActualStart(val);
+    setCompleteError('');
+    const calc = calculateElapsedHoursValue(val, actualEnd);
+    if (calc !== null) setHoursWorked(calc);
+  };
+
+  const handleActualEndChange = (val: string) => {
+    setActualEnd(val);
+    setCompleteError('');
+    const calc = calculateElapsedHoursValue(actualStart, val);
+    if (calc !== null) setHoursWorked(calc);
+  };
+
   const openCompleteModal = (b: ShiftBooking) => {
+    const currentMs = Date.now();
+    const rawStartMs = new Date(b.start_time).getTime();
+    const rawEndMs = new Date(b.end_time).getTime();
+    const cappedStartMs = Number.isNaN(rawStartMs) ? currentMs - 3600000 : Math.min(rawStartMs, currentMs);
+    const cappedEndMs = Number.isNaN(rawEndMs) ? currentMs : Math.min(rawEndMs, currentMs);
+    const effectiveEndMs = cappedEndMs > cappedStartMs ? cappedEndMs : currentMs;
+    const localStart = toLocalInput(new Date(cappedStartMs));
+    const localEnd = toLocalInput(new Date(effectiveEndMs));
+
     setCompleteTarget(b);
-    setActualStart(toLocalInput(b.start_time));
-    setActualEnd(toLocalInput(b.end_time));
-    const hrs = Math.max(
-      0.5,
-      (new Date(b.end_time).getTime() - new Date(b.start_time).getTime()) / 3600000
-    );
-    setHoursWorked(hrs.toFixed(1));
+    setCompleteError('');
+    setActualStart(localStart);
+    setActualEnd(localEnd);
+    setHoursWorked(calculateElapsedHoursValue(localStart, localEnd) || '1');
     setCompletionNotes('');
-    setAgreedAmount(b.proposed_rate ? String(b.proposed_rate) : '');
-    setAmountPaid(b.proposed_rate ? String(b.proposed_rate) : '');
+    const rateStr = b.proposed_rate != null ? String(b.proposed_rate) : '';
+    setAgreedAmount(rateStr);
+    setAmountPaid(rateStr);
     setPaymentMethod('UPI');
     setPaymentDate(toLocalInput());
     setPaymentReference('');
     setPaymentNotes('');
   };
 
+  const handleCompleteSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!completeTarget || completeMutation.isPending) return;
+    setCompleteError('');
+
+    const start = new Date(actualStart);
+    const end = new Date(actualEnd);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      setCompleteError(t('payments.errors.invalidDates', 'Please specify valid start and end dates'));
+      return;
+    }
+    if (end <= start) {
+      setCompleteError(t('payments.errors.endAfterStart', 'Actual end time must be after actual start time'));
+      return;
+    }
+    const submitNow = new Date();
+    if (start > submitNow) {
+      setCompleteError(t('payments.errors.startFuture', 'Actual start time cannot be in the future'));
+      return;
+    }
+    if (end > submitNow) {
+      setCompleteError(t('payments.errors.endFuture', 'Actual end time cannot be in the future'));
+      return;
+    }
+
+    const elapsedHours = (end.getTime() - start.getTime()) / (1000 * 3600);
+    const numHours = parseFloat(hoursWorked);
+    if (Number.isNaN(numHours) || numHours <= 0 || numHours > 24) {
+      setCompleteError(t('payments.errors.hoursRange', 'Hours worked must be between 0 and 24'));
+      return;
+    }
+    if (numHours > elapsedHours + 0.25) {
+      setCompleteError(
+        t('payments.errors.hoursExceedDuration', {
+          hours: numHours,
+          elapsed: elapsedHours.toFixed(2),
+          defaultValue: `Hours worked exceeds elapsed duration (+ 15 min buffer)`,
+        })
+      );
+      return;
+    }
+
+    const numAgreed = agreedAmount.trim() !== '' ? parseFloat(agreedAmount) : undefined;
+    if (numAgreed !== undefined && (Number.isNaN(numAgreed) || numAgreed < 0)) {
+      setCompleteError(t('payments.errors.invalidAgreed', 'Agreed amount must be zero or positive'));
+      return;
+    }
+
+    const numPaid = parseFloat(amountPaid);
+    if (Number.isNaN(numPaid) || numPaid < 0) {
+      setCompleteError(t('payments.errors.invalidPaid', 'Amount paid must be zero or positive'));
+      return;
+    }
+
+    const payDateObj = new Date(paymentDate);
+    if (Number.isNaN(payDateObj.getTime())) {
+      setCompleteError(t('payments.errors.invalidPaymentDate', 'Please provide a valid payment date'));
+      return;
+    }
+
+    completeMutation.mutate({
+      bookingId: completeTarget.id,
+      actualStartIso: start.toISOString(),
+      actualEndIso: end.toISOString(),
+      hoursWorkedNum: numHours,
+      agreedAmountNum: numAgreed,
+      amountPaidNum: numPaid,
+      paymentDateIso: payDateObj.toISOString(),
+    });
+  };
+
   const openInstallmentModal = (booking: ShiftBooking, payment: PaymentRecord) => {
     setInstallmentTarget({ booking, payment });
+    setInstallmentError('');
     setInstallmentAmount(String(payment.outstanding_balance || ''));
     setPaymentMethod('UPI');
     setPaymentDate(toLocalInput());
@@ -183,6 +310,7 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
 
   const openResolveModal = (booking: ShiftBooking, payment: PaymentRecord) => {
     setDisputeTarget({ booking, payment });
+    setDisputeError('');
     setCorrectedAmountPaid(String(payment.amount_paid || ''));
     setCorrectionNote('');
     setPaymentMethod(payment.payment_method || 'UPI');
@@ -195,18 +323,23 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
   );
   const historyList: WorkHistoryItem[] = workHistoryData?.items || [];
   const totalPages = workHistoryData?.total_pages || 1;
+  const shiftEnrichment = useShiftDisplayEnrichment(bookings, historyList, 'EMPLOYER');
   const nowMs = Date.now();
 
   return (
-    <div className="p-4 space-y-4">
-      <div>
-        <h1 className="text-lg font-extrabold text-slate-900">
-          {t('mobile:shifts.employerTitle', 'Shifts & Settlement')}
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          {t('mobile:shifts.offlineDisclaimer', 'Offline settlement record (Cash / UPI / Bank Transfer).')}
-        </p>
-      </div>
+    <div className="flex flex-col">
+      <header className="mobile-header-safe">
+        <div className="px-4 py-3">
+          <h1 className="text-lg font-extrabold text-slate-900 break-words leading-tight">
+            {t('mobile:shifts.employerTitle', 'Shifts & Settlement')}
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5 break-words">
+            {t('mobile:shifts.offlineDisclaimer', 'Offline settlement record (Cash / UPI / Bank Transfer).')}
+          </p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4">
 
       {/* Tabs */}
       <div className="flex rounded-2xl bg-slate-100 p-1">
@@ -242,15 +375,26 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
           <div className="space-y-3">
             {activeBookings.map((booking) => {
               const isStartInFuture = new Date(booking.start_time).getTime() > nowMs;
+              const enriched = shiftEnrichment[booking.id];
+              const jobTitle =
+                enriched?.jobTitle ||
+                booking.job?.title ||
+                t('shifts.shiftBooking', 'Shift Booking');
+              const workerName =
+                enriched?.workerName ||
+                (booking.worker?.full_name && !looksLikeUuid(booking.worker.full_name)
+                  ? booking.worker.full_name
+                  : undefined) ||
+                t('common.worker', 'Worker');
               return (
                 <div key={booking.id} className="mobile-card p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-sm text-slate-900 truncate">
-                        {booking.job?.title || t('shifts.shiftBooking', 'Shift Booking')}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">
+                        {jobTitle}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {t('payments.worker', 'Worker')}: {booking.worker?.full_name || booking.worker_id}
+                      <p className="text-xs text-slate-600 mt-0.5 break-words">
+                        {t('payments.worker', 'Worker')}: <span className="font-semibold text-slate-800">{workerName}</span>
                       </p>
                     </div>
                     <MobileStatusBadge status={booking.status} />
@@ -342,12 +486,12 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
               return (
                 <div key={b.id} className="mobile-card p-4 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-sm text-slate-900 truncate">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">
                         {item.job_title || t('employer.completedShiftTitle', 'Completed Shift')}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {t('payments.worker', 'Worker')}: {item.counterpart_name || 'Worker'}
+                      <p className="text-xs text-slate-500 mt-0.5 break-words">
+                        {t('payments.worker', 'Worker')}: {(!looksLikeUuid(item.counterpart_name) ? item.counterpart_name : undefined) || t('common.worker', 'Worker')}
                         {wc && ` · ${Number(wc.hours_worked).toFixed(1)}h`}
                       </p>
                     </div>
@@ -441,148 +585,181 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
       {/* Complete Shift & Record Payment Modal */}
       {completeTarget && (
         <div className="mobile-modal-overlay" role="dialog" aria-modal="true">
-          <div className="mobile-modal-sheet p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">
+          <div className="mobile-modal-sheet">
+            <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-slate-100 flex-shrink-0">
+              <h3 className="text-base font-extrabold text-slate-900 break-words leading-snug">
                 {t('mobile:shifts.completeAndPay', 'Complete & Record Payment')}
               </h3>
-              <button type="button" onClick={() => setCompleteTarget(null)}>
-                <X className="h-5 w-5 text-slate-500" />
+              <button
+                type="button"
+                onClick={() => setCompleteTarget(null)}
+                className="mobile-touch-target -mr-2 rounded-full text-slate-500 hover:bg-slate-100 flex-shrink-0"
+                aria-label={t('common.close', 'Close')}
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                completeMutation.mutate(completeTarget.id);
-              }}
-              className="space-y-3 text-xs"
-            >
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.actualStart', 'Actual Start')} *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={actualStart}
-                    onChange={(e) => setActualStart(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.actualEnd', 'Actual End')} *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={actualEnd}
-                    onChange={(e) => setActualEnd(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                  />
-                </div>
-              </div>
 
-              <div className="grid grid-cols-3 gap-2">
+            <form onSubmit={handleCompleteSubmit} className="flex-1 flex flex-col min-h-0">
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5 text-xs">
+                {completeError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+                    <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    <span className="break-words">{completeError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1 break-words">
+                      {t('mobile:shifts.actualStart', 'Actual Start')} *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={actualStart}
+                      onChange={(e) => handleActualStartChange(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-2.5 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1 break-words">
+                      {t('mobile:shifts.actualEnd', 'Actual End')} *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={actualEnd}
+                      onChange={(e) => handleActualEndChange(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-2.5 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.hoursWorked', 'Hours')} *
+                    {t('mobile:shifts.hoursWorked', 'Hours Worked')} *
                   </label>
                   <input
                     type="number"
-                    step="0.5"
+                    step="0.25"
+                    min="0.25"
+                    max="24"
                     required
                     value={hoursWorked}
-                    onChange={(e) => setHoursWorked(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
+                    onChange={(e) => {
+                      setHoursWorked(e.target.value);
+                      setCompleteError('');
+                    }}
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 bg-white focus:border-indigo-900 focus:outline-none"
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {t('payments.hoursHelp', '15 min buffer permitted over duration')}
+                  </p>
                 </div>
+
+                <div className="grid grid-cols-2 gap-2.5 items-end">
+                  <div className="flex flex-col justify-end h-full">
+                    <label className="block font-bold text-slate-700 mb-1 break-words leading-snug">
+                      {t('mobile:shifts.agreedAmount', 'Agreed Wage (₹)')}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={agreedAmount}
+                      onChange={(e) => {
+                        setAgreedAmount(e.target.value);
+                        setCompleteError('');
+                      }}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col justify-end h-full">
+                    <label className="block font-bold text-slate-700 mb-1 break-words leading-snug">
+                      {t('mobile:shifts.amountPaid', 'Amount Paid Now (₹)')} *
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      required
+                      value={amountPaid}
+                      onChange={(e) => {
+                        setAmountPaid(e.target.value);
+                        setCompleteError('');
+                      }}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 items-end">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {t('mobile:shifts.paymentMethod', 'Payment Mode')}
+                    </label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-2.5 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    >
+                      {PAYMENT_METHODS.map((pm) => (
+                        <option key={pm} value={pm}>{pm}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {t('mobile:shifts.paymentDate', 'Payment Date')}
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={paymentDate}
+                      onChange={(e) => {
+                        setPaymentDate(e.target.value);
+                        setCompleteError('');
+                      }}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 px-2.5 py-2 bg-white focus:border-indigo-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.agreedAmount', 'Agreed (₹)')}
+                    {t('mobile:shifts.paymentRef', 'UPI / Reference ID')}
                   </label>
                   <input
-                    type="number"
-                    value={agreedAmount}
-                    onChange={(e) => setAgreedAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
+                    type="text"
+                    value={paymentReference}
+                    onChange={(e) => setPaymentReference(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 bg-white focus:border-indigo-900 focus:outline-none"
                   />
                 </div>
+
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.amountPaid', 'Paid (₹)')} *
+                    {t('mobile:shifts.completionNotes', 'Notes')}
                   </label>
                   <input
-                    type="number"
-                    required
-                    value={amountPaid}
-                    onChange={(e) => setAmountPaid(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
+                    type="text"
+                    value={completionNotes}
+                    onChange={(e) => setCompletionNotes(e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 px-3 py-2 bg-white focus:border-indigo-900 focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.paymentMethod', 'Payment Mode')}
-                  </label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                  >
-                    {PAYMENT_METHODS.map((pm) => (
-                      <option key={pm} value={pm}>{pm}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.paymentDate', 'Payment Date')}
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                  />
-                </div>
+              <div className="mobile-sticky-footer">
+                <button
+                  type="submit"
+                  disabled={completeMutation.isPending}
+                  className="w-full mobile-touch-target rounded-xl bg-emerald-600 py-3 font-bold text-white text-sm shadow-sm active:scale-[0.99] disabled:opacity-60"
+                >
+                  {completeMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.completeAndPay', 'Complete & Record Payment')}
+                </button>
               </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {t('mobile:shifts.paymentRef', 'UPI / Reference ID')}
-                </label>
-                <input
-                  type="text"
-                  value={paymentReference}
-                  onChange={(e) => setPaymentReference(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {t('mobile:shifts.completionNotes', 'Notes')}
-                </label>
-                <input
-                  type="text"
-                  value={completionNotes}
-                  onChange={(e) => setCompletionNotes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2 bg-white"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={completeMutation.isPending}
-                className="w-full rounded-xl bg-emerald-600 py-3 font-bold text-white"
-              >
-                {completeMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.completeAndPay', 'Save Completion & Payment')}
-              </button>
             </form>
           </div>
         </div>
@@ -591,68 +768,94 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
       {/* Add Installment Modal */}
       {installmentTarget && (
         <div className="mobile-modal-overlay" role="dialog" aria-modal="true">
-          <div className="mobile-modal-sheet p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="mobile-modal-sheet">
+            <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-slate-100 flex-shrink-0">
               <h3 className="text-base font-extrabold text-slate-900">
                 {t('mobile:shifts.addInstallment', 'Add Installment')}
               </h3>
-              <button type="button" onClick={() => setInstallmentTarget(null)}>
+              <button
+                type="button"
+                onClick={() => setInstallmentTarget(null)}
+                className="mobile-touch-target -mr-2 rounded-full text-slate-500 hover:bg-slate-100"
+                aria-label={t('common.close', 'Close')}
+              >
                 <X className="h-5 w-5 text-slate-500" />
               </button>
             </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const amt = parseFloat(installmentAmount);
+                if (Number.isNaN(amt) || amt <= 0) {
+                  setInstallmentError(t('payments.errors.installmentMustBePositive', 'Installment amount must be greater than zero'));
+                  return;
+                }
+                setInstallmentError('');
                 installmentMutation.mutate(installmentTarget.booking.id);
               }}
-              className="space-y-3 text-xs"
+              className="flex-1 flex flex-col min-h-0"
             >
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {t('mobile:shifts.installmentAmount', 'Installment Amount (₹)')} *
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={installmentAmount}
-                  onChange={(e) => setInstallmentAmount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 text-xs">
+                {installmentError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+                    <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    <span className="break-words">{installmentError}</span>
+                  </div>
+                )}
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.paymentMethod', 'Payment Mode')}
-                  </label>
-                  <select
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
-                  >
-                    {PAYMENT_METHODS.map((pm) => (
-                      <option key={pm} value={pm}>{pm}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    {t('mobile:shifts.paymentRef', 'UPI / Ref ID')}
+                    {t('mobile:shifts.installmentAmount', 'Installment Amount (₹)')} *
                   </label>
                   <input
-                    type="text"
-                    value={paymentReference}
-                    onChange={(e) => setPaymentReference(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    required
+                    value={installmentAmount}
+                    onChange={(e) => {
+                      setInstallmentAmount(e.target.value);
+                      setInstallmentError('');
+                    }}
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 p-2.5 bg-white"
                   />
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {t('mobile:shifts.paymentMethod', 'Payment Mode')}
+                    </label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 p-2.5 bg-white"
+                    >
+                      {PAYMENT_METHODS.map((pm) => (
+                        <option key={pm} value={pm}>{pm}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      {t('mobile:shifts.paymentRef', 'UPI / Ref ID')}
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="w-full min-h-[42px] rounded-xl border border-slate-200 p-2.5 bg-white"
+                    />
+                  </div>
+                </div>
               </div>
-              <button
-                type="submit"
-                disabled={installmentMutation.isPending}
-                className="w-full rounded-xl bg-indigo-900 py-3 font-bold text-white"
-              >
-                {installmentMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.addInstallment', 'Save Installment')}
-              </button>
+              <div className="mobile-sticky-footer">
+                <button
+                  type="submit"
+                  disabled={installmentMutation.isPending}
+                  className="w-full mobile-touch-target rounded-xl bg-indigo-900 py-3 font-bold text-white"
+                >
+                  {installmentMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.addInstallment', 'Add Installment')}
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -661,60 +864,93 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
       {/* Resolve Dispute Modal */}
       {disputeTarget && (
         <div className="mobile-modal-overlay" role="dialog" aria-modal="true">
-          <div className="mobile-modal-sheet p-5 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="mobile-modal-sheet">
+            <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-slate-100 flex-shrink-0">
               <h3 className="text-base font-extrabold text-slate-900">
                 {t('mobile:shifts.resolveDispute', 'Correct & Resolve Dispute')}
               </h3>
-              <button type="button" onClick={() => setDisputeTarget(null)}>
+              <button
+                type="button"
+                onClick={() => setDisputeTarget(null)}
+                className="mobile-touch-target -mr-2 rounded-full text-slate-500 hover:bg-slate-100"
+                aria-label={t('common.close', 'Close')}
+              >
                 <X className="h-5 w-5 text-slate-500" />
               </button>
             </div>
-            {disputeTarget.payment.dispute_reason && (
-              <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700 border border-red-200">
-                <AlertCircle className="h-4 w-4 inline mr-1" />
-                {disputeTarget.payment.dispute_reason}
-              </div>
-            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const amt = parseFloat(correctedAmountPaid);
+                if (Number.isNaN(amt) || amt < 0) {
+                  setDisputeError(t('payments.errors.invalidPaid', 'Amount paid must be zero or positive'));
+                  return;
+                }
+                if (!correctionNote.trim()) {
+                  setDisputeError(t('payments.errors.correctionNoteRequired', 'A resolution note explaining the correction is required'));
+                  return;
+                }
+                setDisputeError('');
                 resolveDisputeMutation.mutate(disputeTarget.booking.id);
               }}
-              className="space-y-3 text-xs"
+              className="flex-1 flex flex-col min-h-0"
             >
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {t('mobile:shifts.amountPaid', 'Corrected Amount Paid (₹)')} *
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={correctedAmountPaid}
-                  onChange={(e) => setCorrectedAmountPaid(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
-                />
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 text-xs">
+                {disputeTarget.payment.dispute_reason && (
+                  <div className="rounded-xl bg-red-50 p-3 text-xs text-red-700 border border-red-200">
+                    <AlertCircle className="h-4 w-4 inline mr-1" />
+                    {disputeTarget.payment.dispute_reason}
+                  </div>
+                )}
+                {disputeError && (
+                  <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
+                    <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    <span className="break-words">{disputeError}</span>
+                  </div>
+                )}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    {t('mobile:shifts.amountPaid', 'Amount Paid Now (₹)')} *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={correctedAmountPaid}
+                    onChange={(e) => {
+                      setCorrectedAmountPaid(e.target.value);
+                      setDisputeError('');
+                    }}
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 p-2.5 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    {t('mobile:shifts.correctionNote', 'Correction Note')} *
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={correctionNote}
+                    onChange={(e) => {
+                      setCorrectionNote(e.target.value);
+                      setDisputeError('');
+                    }}
+                    placeholder={t('mobile:shifts.correctionPlaceholder', 'Describe adjustment made...')}
+                    className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  {t('mobile:shifts.correctionNote', 'Correction Note')} *
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={correctionNote}
-                  onChange={(e) => setCorrectionNote(e.target.value)}
-                  placeholder={t('mobile:shifts.correctionPlaceholder', 'Describe adjustment made...')}
-                  className="w-full rounded-xl border border-slate-200 p-2.5 bg-white"
-                />
+              <div className="mobile-sticky-footer">
+                <button
+                  type="submit"
+                  disabled={resolveDisputeMutation.isPending}
+                  className="w-full mobile-touch-target rounded-xl bg-rose-600 py-3 font-bold text-white"
+                >
+                  {resolveDisputeMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.resolveDispute', 'Correct & Resolve Dispute')}
+                </button>
               </div>
-              <button
-                type="submit"
-                disabled={resolveDisputeMutation.isPending}
-                className="w-full rounded-xl bg-rose-600 py-3 font-bold text-white"
-              >
-                {resolveDisputeMutation.isPending ? t('mobile:common.saving', 'Saving...') : t('mobile:shifts.resolveDispute', 'Submit Adjustment')}
-              </button>
             </form>
           </div>
         </div>
@@ -729,6 +965,7 @@ export const MobileEmployerShiftBookingsPage: React.FC = () => {
           onSuccess={() => void refreshAll()}
         />
       )}
+      </div>
     </div>
   );
 };

@@ -91,7 +91,7 @@ export const MobileEmployerWorkerDetailPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-4 mobile-content-area-top-safe">
         <div className="h-12 rounded-2xl mobile-skeleton" />
         <div className="h-44 rounded-3xl mobile-skeleton" />
       </div>
@@ -100,7 +100,7 @@ export const MobileEmployerWorkerDetailPage: React.FC = () => {
 
   if (isError || !worker) {
     return (
-      <div className="p-4 space-y-4">
+      <div className="p-4 space-y-4 mobile-content-area-top-safe">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -117,17 +117,18 @@ export const MobileEmployerWorkerDetailPage: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4 pb-24">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="mobile-touch-target rounded-full p-2 bg-white border border-slate-200 text-slate-700"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <h1 className="text-base font-extrabold text-slate-900">
-          {t('mobile:employerFlow.workerDetailTitle', 'Worker Profile')}
-        </h1>
+      <header className="mobile-header-safe -mx-4 -mt-4">
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="mobile-touch-target rounded-full p-2 bg-white border border-slate-200 text-slate-700"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h1 className="text-base font-extrabold text-slate-900">
+            {t('mobile:employerFlow.workerDetailTitle', 'Worker Profile')}
+          </h1>
         <button
           type="button"
           onClick={() => toggleSaveMutation.mutate()}
@@ -136,7 +137,8 @@ export const MobileEmployerWorkerDetailPage: React.FC = () => {
         >
           <Heart className={`h-5 w-5 ${isSaved ? 'fill-rose-500 text-rose-500' : 'text-slate-600'}`} />
         </button>
-      </div>
+        </div>
+      </header>
 
       {/* Hero Profile Card */}
       <div className="rounded-3xl bg-gradient-to-br from-[#172154] to-[#2E3C8A] p-5 text-white shadow-md space-y-3">
@@ -148,9 +150,9 @@ export const MobileEmployerWorkerDetailPage: React.FC = () => {
               <User className="h-8 w-8 text-white" />
             )}
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-lg font-extrabold truncate">{worker.full_name}</h2>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="text-lg font-extrabold break-words leading-snug">{worker.full_name}</h2>
               {worker.is_identity_verified && <ShieldCheck className="h-4.5 w-4.5 text-emerald-400 flex-shrink-0" />}
             </div>
             <p className="text-xs text-indigo-100 flex items-center gap-1 mt-0.5">

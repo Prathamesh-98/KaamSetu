@@ -16,6 +16,7 @@ import { useStatusBar } from '../../hooks/useStatusBar';
 import { useAdaptivePollInterval } from '../../sync/useMobileSync';
 import { useMobileSyncState } from '../../sync/MobileSyncContext';
 import { MOBILE_QUERY_KEYS } from '../../sync/queryKeys';
+import { useShiftDisplayEnrichment } from '../../utils/shiftEnrichment';
 
 export const MobileWorkerDashboard: React.FC = () => {
   const { t } = useTranslation(['translation', 'mobile']);
@@ -136,6 +137,7 @@ export const MobileWorkerDashboard: React.FC = () => {
     if (!Array.isArray(shiftsData)) return [];
     return shiftsData.filter((s) => s.status === 'CONFIRMED' || s.status === 'PENDING');
   }, [shiftsData]);
+  const shiftEnrichment = useShiftDisplayEnrichment(upcomingShifts, [], 'WORKER');
 
   const jobs = latestJobsData?.items || [];
   const savedPreview = Array.isArray(savedJobs) ? savedJobs.slice(0, 3) : [];
@@ -147,17 +149,17 @@ export const MobileWorkerDashboard: React.FC = () => {
     <div className="flex flex-col">
       {/* Top Safe Header */}
       <header className="mobile-header-safe bg-white">
-        <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+        <div className="flex items-start justify-between gap-2 px-4 py-2.5">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-              <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0" />
-              <span className="truncate">
+            <div className="flex items-start gap-1 text-[11px] font-semibold text-slate-500">
+              <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+              <span className="break-words leading-snug">
                 {workerProfile?.city
                   ? `${workerProfile.city}${workerProfile.state ? `, ${workerProfile.state}` : ''}`
                   : t('common.india', 'India')}
               </span>
             </div>
-            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight truncate">
+            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight break-words leading-tight mt-0.5">
               {t('mobile:greetings.workerWelcome', { name: displayName, defaultValue: `Namaste, ${displayName}` })} 👋
             </h1>
           </div>
@@ -285,7 +287,7 @@ export const MobileWorkerDashboard: React.FC = () => {
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
             {t('mobile:dashboard.quickActions', 'Quick Actions')}
           </h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 min-[340px]:grid-cols-3 gap-2">
             {[
               { path: '/worker/jobs', icon: Briefcase, bg: 'bg-indigo-50 text-indigo-900', label: t('nav.findJobs', 'Find Jobs') },
               { path: '/worker/applications', icon: FileText, bg: 'bg-emerald-50 text-emerald-700', label: t('nav.myApplications', 'Applications') },
@@ -298,12 +300,12 @@ export const MobileWorkerDashboard: React.FC = () => {
                 key={item.path}
                 type="button"
                 onClick={() => navigate(item.path)}
-                className="flex flex-col items-center justify-center rounded-2xl bg-white p-3 border border-slate-100 shadow-xs active:bg-slate-50 min-h-[76px]"
+                className="mobile-touch-target h-full flex flex-col items-center justify-center rounded-2xl bg-white px-2 py-3 border border-slate-100 shadow-xs active:bg-slate-50 min-h-[84px]"
               >
-                <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.bg} mb-1.5`}>
+                <div className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl ${item.bg} mb-1.5`}>
                   <item.icon className="h-4 w-4" />
                 </div>
-                <span className="text-[11px] font-semibold text-slate-700 text-center line-clamp-1">
+                <span className="text-[11px] font-semibold text-slate-700 text-center whitespace-normal break-words leading-tight w-full">
                   {item.label}
                 </span>
               </button>
@@ -372,19 +374,28 @@ export const MobileWorkerDashboard: React.FC = () => {
 
           {upcomingShifts.length > 0 ? (
             <div className="space-y-2">
-              {upcomingShifts.slice(0, 2).map((shift) => (
+              {upcomingShifts.slice(0, 2).map((shift) => {
+                const meta = shiftEnrichment[shift.id];
+                const jobTitle = meta?.jobTitle || shift.job?.title || t('shifts.shiftBooking', 'Shift Booking');
+                const empName = meta?.employerName || shift.employer?.organization_name;
+                return (
                 <button
                   type="button"
                   key={shift.id}
                   onClick={() => navigate('/worker/shifts')}
-                  className="w-full rounded-xl bg-slate-50 p-3 flex items-center justify-between text-left border border-slate-100"
+                  className="w-full rounded-xl bg-slate-50 p-3 flex items-start justify-between text-left border border-slate-100 gap-2"
                 >
-                  <div className="min-w-0 flex-1 pr-2">
-                    <div className="font-bold text-xs text-slate-900 truncate">
-                      {shift.job?.title || t('shifts.shiftBooking', 'Shift Booking')}
+                  <div className="min-w-0 flex-1 pr-1">
+                    <div className="font-bold text-xs text-slate-900 break-words leading-snug">
+                      {jobTitle}
                     </div>
+                    {empName && (
+                      <div className="text-[11px] text-slate-600 break-words mt-0.5">
+                        {empName}
+                      </div>
+                    )}
                     <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
-                      <Calendar className="h-3 w-3" />
+                      <Calendar className="h-3 w-3 flex-shrink-0" />
                       <span>
                         {new Date(shift.start_time).toLocaleDateString([], { month: 'short', day: 'numeric' })} ·{' '}
                         {new Date(shift.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -400,7 +411,8 @@ export const MobileWorkerDashboard: React.FC = () => {
                     <MobileStatusBadge status={shift.status} variant="booking" />
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-xs text-slate-500">{t('mobile:shifts.noUpcoming', 'No upcoming shifts')}</p>
@@ -431,8 +443,8 @@ export const MobileWorkerDashboard: React.FC = () => {
                   className="mobile-card w-full p-3 flex items-center justify-between gap-2 text-left"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold text-slate-900 truncate">{app.job.title}</div>
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="text-xs font-bold text-slate-900 break-words leading-snug">{app.job.title}</div>
+                    <div className="text-[11px] text-slate-500 break-words mt-0.5">
                       {app.job.employer?.organization_name || app.job.city}
                     </div>
                   </div>

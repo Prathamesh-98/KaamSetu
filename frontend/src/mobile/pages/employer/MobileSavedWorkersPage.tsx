@@ -112,15 +112,19 @@ export const MobileSavedWorkersPage: React.FC = () => {
   }, [savedWorkers, search]);
 
   return (
-    <div className="p-4 space-y-4">
-      <div>
-        <h1 className="text-lg font-extrabold text-slate-900">
-          {t('mobile:employerFlow.savedWorkersTitle', 'Saved Workers')}
-        </h1>
-        <p className="text-xs text-slate-500">
-          {filtered.length} {t('common.saved', 'saved')}
-        </p>
-      </div>
+    <div className="flex flex-col">
+      <header className="mobile-header-safe">
+        <div className="px-4 py-3">
+          <h1 className="text-lg font-extrabold text-slate-900">
+            {t('mobile:employerFlow.savedWorkersTitle', 'Saved Workers')}
+          </h1>
+          <p className="text-xs text-slate-500">
+            {filtered.length} {t('common.saved', 'saved')}
+          </p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4">
 
       <div className="relative">
         <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
@@ -157,14 +161,14 @@ export const MobileSavedWorkersPage: React.FC = () => {
                         <User className="h-6 w-6 text-indigo-700" />
                       )}
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <h3 className="font-bold text-sm text-slate-900 truncate">{w.full_name}</h3>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <h3 className="font-bold text-sm text-slate-900 break-words leading-snug">{w.full_name}</h3>
                         {w.is_verified && <ShieldCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />}
                       </div>
-                      <p className="text-xs text-slate-500 flex items-center gap-1 truncate">
-                        <MapPin className="h-3 w-3 text-amber-600" />
-                        {[w.city, w.state].filter(Boolean).join(', ') || 'India'}
+                      <p className="text-xs text-slate-500 flex items-start gap-1 mt-0.5 break-words">
+                        <MapPin className="h-3 w-3 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <span>{[w.city, w.state].filter(Boolean).join(', ') || 'India'}</span>
                       </p>
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 mt-0.5">
                         <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -330,7 +334,7 @@ export const MobileSavedWorkersPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isBooking}
-                className="w-full rounded-xl bg-indigo-900 py-3 font-bold text-white"
+                className="w-full mobile-touch-target rounded-xl bg-indigo-900 py-3 font-bold text-white"
               >
                 {isBooking ? t('mobile:common.saving', 'Saving...') : t('mobile:employerFlow.bookShift', 'Request Shift')}
               </button>
@@ -338,6 +342,7 @@ export const MobileSavedWorkersPage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
